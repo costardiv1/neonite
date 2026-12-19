@@ -1,0 +1,5 @@
+*.exe
+*.log
+# Arquivos que o Neonite cria ao lado dele
+neonite.json*
+clima.json
