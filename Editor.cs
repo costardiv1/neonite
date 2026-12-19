@@ -167,7 +167,9 @@ static class Tema
   </Style>
 </ResourceDictionary>";
 
-    public static void Carregar(Application a) { a.Resources = (ResourceDictionary)XamlReader.Parse(Xaml); }
+    // Só o editor usa este visual. Os menus e as dicas do resto do programa vêm de Theme.
+    static ResourceDictionary pronto;
+    public static ResourceDictionary Estilo { get { return pronto ?? (pronto = (ResourceDictionary)XamlReader.Parse(Xaml)); } }
 
     public static void Item(ItemsControl onde, string texto, Action acao)
     {
@@ -182,33 +184,6 @@ static class Tema
         var i = new MenuItem { Header = texto, IsCheckable = true, IsChecked = ligado };
         i.Click += (s, e) => { e.Handled = true; acao(i.IsChecked); };
         onde.Items.Add(i);
-    }
-}
-
-// Fecha o menu quando o clique é em outro programa ou na área de trabalho.
-static class CliqueFora
-{
-    public static void Vigiar(ContextMenu menu)
-    {
-        IntPtr frente = IntPtr.Zero;
-        var t = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(30) };
-        menu.Opened += (s, e) =>
-        {
-            frente = Win.GetForegroundWindow();
-            foreach (int b in new[] { 1, 2, 4, 0x1B }) Win.GetAsyncKeyState(b);
-            t.Start();
-        };
-        menu.Closed += (s, e) => t.Stop();
-        t.Tick += (s, e) =>
-        {
-            bool clique = false;
-            foreach (int b in new[] { 1, 2, 4 }) clique |= Win.GetAsyncKeyState(b) != 0;
-            Win.PT p;
-            bool fora = clique && Win.GetCursorPos(out p) && !Win.Nossa(Win.WindowFromPoint(p));
-            IntPtr agora = Win.GetForegroundWindow();
-            bool trocou = agora != frente && agora != IntPtr.Zero && !Win.Nossa(agora);
-            if (fora || trocou || Win.GetAsyncKeyState(0x1B) != 0) menu.IsOpen = false;
-        };
     }
 }
 
@@ -252,6 +227,7 @@ class Editor : Window
     public Editor(Relogio app)
     {
         this.app = app;
+        Resources = Tema.Estilo;
         Title = "Neonite";
         Width = 800; Height = 720; MinWidth = 700; MinHeight = 420;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;

@@ -1,4 +1,5 @@
-// Neonite, relógio de área de trabalho editável: cada linha é uma janelinha presa à área de trabalho
+// Neonite: relógio de área de trabalho editável, e o programa que também abre o player da barra (Player.cs).
+// Cada linha do relógio é uma janelinha presa à área de trabalho
 // (por cima do papel de parede, atrás dos programas).
 using System;
 using System.Collections.Generic;
@@ -15,6 +16,7 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -293,6 +295,7 @@ class Relogio : Application
     public readonly List<JanelaLinha> Janelas = new List<JanelaLinha>();
     public Linha Escolhida;
     Editor editor;
+    Player player;
     Window apoio;   // janelinha invisível que segura o menu
     IntPtr pai;
     string estado;
@@ -308,9 +311,12 @@ class Relogio : Application
         Letras.Carregar(Path.Combine(Pasta, "fontes"));
         if (args.Length >= 3 && args[0] == "--previa") { Previa(args); return; }
         bool novo;
-        using (new Mutex(true, "Neonite", out novo))
+        using (var unico = new Mutex(true, "Neonite", out novo))
         using (var chamar = new EventWaitHandle(false, EventResetMode.AutoReset, "Neonite.Abrir"))
         {
+            // Reabrindo depois que o Explorer reiniciou: espera o anterior sair.
+            if (!novo && args.Contains("--restart"))
+                try { novo = unico.WaitOne(10000); } catch (AbandonedMutexException) { novo = true; }
             if (!novo) { chamar.Set(); return; } // já está aberto: só mostra o editor
             var app = new Relogio { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             app.DispatcherUnhandledException += (s, e) => { Registrar(e.Exception); e.Handled = true; };
@@ -333,7 +339,8 @@ class Relogio : Application
 
     void Iniciar()
     {
-        Tema.Carregar(this);
+        Resources.MergedDictionaries.Add((ResourceDictionary)XamlReader.Parse(Theme.MenuStyles));
+        Theme.Load();
         bool primeira = !File.Exists(Arquivo);
         try { if (!primeira) D = Dados.Ler(File.ReadAllText(Arquivo, Encoding.UTF8)); }
         catch (Exception e)
@@ -363,15 +370,18 @@ class Relogio : Application
         previsao.Tick += (s, e) => BuscarClima();
         previsao.Start();
         BuscarClima();
+        player = new Player(this);
+        player.Begin();
         if (primeira || D.Linhas.All(l => !l.Visivel)) AbrirEditor(null);
     }
 
-    void Montar()
+    public void Montar()
     {
         foreach (var j in Janelas) if (Win.IsWindow(j.Handle)) j.DestroyHandle();
         Janelas.Clear();
         pai = Win.AreaDeTrabalho();
         if (pai == IntPtr.Zero) return; // tenta de novo no próximo segundo
+        if (!Prefs.On(Prefs.Clock)) return;
         foreach (var l in D.Linhas) Janelas.Add(new JanelaLinha(this, l, pai));
         Redesenhar();
     }
@@ -478,6 +488,7 @@ class Relogio : Application
 
     public void AbrirEditor(Linha l)
     {
+        if (!Prefs.On(Prefs.Clock)) { Prefs.Set(Prefs.Clock, true); Montar(); } // não dá para editar sem ver
         if (l != null) Escolher(l);
         if (Escolhida == null) Escolhida = D.Linhas.FirstOrDefault();
         if (editor == null)
@@ -502,7 +513,18 @@ class Relogio : Application
             };
             apoio.Show();
         }
-        var menu = new ContextMenu { PlacementTarget = apoio, Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
+        var menu = CriarMenu(l);
+        menu.PlacementTarget = apoio;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+        ClickAway.Watch(menu);
+        Win.SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(apoio).Handle);
+        menu.IsOpen = true;
+    }
+
+    ContextMenu CriarMenu(Linha l)
+    {
+        Theme.Load();
+        var menu = new ContextMenu();
         Tema.Item(menu, "Editar relógio…", () => AbrirEditor(l));
         menu.Items.Add(new Separator());
         Tema.Item(menu, "Esconder esta linha", () => { l.Visivel = false; Mudou(l); if (editor != null) editor.Recarregar(); });
@@ -513,11 +535,30 @@ class Relogio : Application
         menu.Items.Add(estilos);
         if (PodeVoltar) Tema.Item(menu, "Desfazer", Desfazer);
         menu.Items.Add(new Separator());
+        var outros = new MenuItem { Header = "Player e avisos" };
+        Player.AddOptions(outros);
+        menu.Items.Add(outros);
+        Tema.Marca(menu, "Mostrar o relógio", true, v => { Prefs.Set(Prefs.Clock, v); Montar(); });
+        menu.Items.Add(new Separator());
         Tema.Marca(menu, "Iniciar com o Windows", IniciaComWindows, v => IniciaComWindows = v);
-        Tema.Item(menu, "Fechar Neonite", () => { Guardar(); foreach (var j in Janelas) j.DestroyHandle(); Shutdown(); });
-        CliqueFora.Vigiar(menu);
-        Win.SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(apoio).Handle);
-        menu.IsOpen = true;
+        Tema.Item(menu, "Fechar Neonite", Fechar);
+        return menu;
+    }
+
+    public void Fechar()
+    {
+        Guardar();
+        player.Stop();
+        foreach (var j in Janelas) j.DestroyHandle();
+        Shutdown();
+    }
+
+    // O Explorer reiniciou e levou as janelas da barra junto. Chamado de outra linha de execução.
+    public void Reiniciar()
+    {
+        Dispatcher.Invoke((Action)Guardar, TimeSpan.FromSeconds(2));
+        Process.Start(Assembly.GetExecutingAssembly().Location, "--restart");
+        Environment.Exit(0);
     }
 
     public bool IniciaComWindows
@@ -588,12 +629,11 @@ class Relogio : Application
         BitmapSource foto;
         if (a.Length > 3 && a[3] == "--editor")
         {
-            Tema.Carregar(app);
             app.guardar = new DispatcherTimer();
             app.Escolhida = app.D.Linhas[4];
             var e = new Editor(app);
             var c = (FrameworkElement)e.Content; e.Content = null;
-            var caixa = new Border { Child = c, Background = e.Background, Width = e.Width - 16, Height = e.Height - 39 };
+            var caixa = new Border { Resources = Tema.Estilo, Child = c, Background = e.Background, Width = e.Width - 16, Height = e.Height - 39 };
             System.Windows.Documents.TextElement.SetFontFamily(caixa, e.FontFamily); System.Windows.Documents.TextElement.SetFontSize(caixa, e.FontSize);
             System.Windows.Documents.TextElement.SetForeground(caixa, e.Foreground);
             caixa.Measure(new Size(caixa.Width, caixa.Height)); caixa.Arrange(new Rect(0, 0, caixa.Width, caixa.Height)); caixa.UpdateLayout();

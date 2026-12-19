@@ -3,3 +3,7 @@
 # Arquivos que o Neonite cria ao lado dele
 neonite.json*
 clima.json
+preferencias.txt
+ocultos-no-mixer.txt
+ultima-musica.txt
+ultima-capa.img
