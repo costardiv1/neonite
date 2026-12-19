@@ -1,4 +1,4 @@
-﻿// Cartões: teclas de bloqueio, próxima música e mixer de volume.
+// Cartões: teclas de bloqueio, próxima música e mixer de volume.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -132,8 +132,33 @@ static class Theme
         if (p == null || p.Length < 28) { Accent = B("#FF60CDFF"); return; }
         // Destaque cinza some no cartão: usa a cor do texto.
         int max = Math.Max(p[i], Math.Max(p[i + 1], p[i + 2])), min = Math.Min(p[i], Math.Min(p[i + 1], p[i + 2]));
-        Accent = max - min < 40 ? Text : new SolidColorBrush(Color.FromRgb(p[i], p[i + 1], p[i + 2]));
+        Accent = max - min < 40 ? Text : new SolidColorBrush(Legible(Color.FromRgb(p[i], p[i + 1], p[i + 2])));
     }
+
+    // O destaque segue o papel de parede e pode sair escuro demais para o cartão: clareia (ou escurece) sem perder o tom até dar para ler.
+    static Color Legible(Color c)
+    {
+        Color card = ((SolidColorBrush)Card).Color, text = ((SolidColorBrush)Text).Color;
+        for (int i = 0; i < 40 && Contrast(c, card) < 6; i++)
+        {
+            double k = Light ? 0.93 : 1.07;
+            c = Math.Max(c.R, Math.Max(c.G, c.B)) * k <= 255 ? Color.FromRgb((byte)(c.R * k), (byte)(c.G * k), (byte)(c.B * k))
+                : Color.FromRgb(Mix(c.R, text.R), Mix(c.G, text.G), Mix(c.B, text.B));
+        }
+        return c;
+    }
+
+    static byte Mix(byte a, byte b) { return (byte)Math.Round(a + (b - a) * 0.08); }
+
+    static double Contrast(Color a, Color b)
+    {
+        double x = Luminance(a), y = Luminance(b);
+        return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
+    }
+
+    static double Luminance(Color c) { return 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B); }
+
+    static double Linear(byte v) { double x = v / 255.0; return x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4); }
 
     static Brush B(string hex) { return new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); }
 

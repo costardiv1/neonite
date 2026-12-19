@@ -81,7 +81,9 @@ public class Clima
         };
     }
 
-    public string Descricao()
+    public string Descricao() { return Lang.T(Nome()); }
+
+    string Nome()
     {
         int c = Codigo;
         switch (c)
@@ -176,7 +178,7 @@ class Pintura
 
 static class Arte
 {
-    static readonly CultureInfo Br = new CultureInfo("pt-BR");
+    static CultureInfo Cultura { get { return Lang.Culture; } }
 
     public static bool Vale(Clima c, DateTime agora) { return c != null && Math.Abs((agora - c.Hora).TotalHours) < 6; }
 
@@ -198,14 +200,16 @@ static class Arte
                 case "chuva": return tem ? c.Chuva + "%" : "--%";
                 case "clima": return tem ? c.Descricao() : "";
                 case "cidade": return cidade ?? "";
-                case "saudacao": return agora.Hour < 5 ? "Boa madrugada" : agora.Hour < 12 ? "Bom dia" : agora.Hour < 18 ? "Boa tarde" : "Boa noite";
+                case "saudacao": return Lang.T(agora.Hour < 5 ? "Boa madrugada" : agora.Hour < 12 ? "Bom dia" : agora.Hour < 18 ? "Boa tarde" : "Boa noite");
             }
-            try { return agora.ToString(k.Length == 1 ? "%" + k : k, Br); } catch (FormatException) { return m.Value; }
+            // Datas por extenso das opções prontas: a ordem muda com o idioma.
+            if (k == Lang.DatePt) k = Lang.Date; else if (k == Lang.DayPt) k = Lang.Day;
+            try { return agora.ToString(k.Length == 1 ? "%" + k : k, Cultura); } catch (FormatException) { return m.Value; }
         });
-        return l.Maiusculas ? s.ToUpper(Br) : s;
+        return l.Maiusculas ? s.ToUpper(Cultura) : s;
     }
 
-    static string Grau(double v) { return Math.Round(v).ToString("0", Br).Replace("-0", "0") + "°"; }
+    static string Grau(double v) { return Math.Round(v).ToString("0", Cultura).Replace("-0", "0") + "°"; }
 
     public static Color Cor(string hex)
     {
@@ -265,7 +269,7 @@ static class Arte
     static Glifo Forma(string s, Typeface t, double tam)
     {
 #pragma warning disable 618
-        var f = new FormattedText(s, Br, FlowDirection.LeftToRight, t, tam, Brushes.White);
+        var f = new FormattedText(s, Cultura, FlowDirection.LeftToRight, t, tam, Brushes.White);
 #pragma warning restore 618
         var b = f.BuildGeometry(new Point(0, 0));
         // O ponto de partida do FormattedText é a linha da fonte; aqui tudo passa a contar da linha de base da própria fonte.
@@ -280,7 +284,7 @@ static class Arte
     public static Pintura Pintar(Linha l, Clima c, DateTime agora, string cidade, int moldura)
     {
         string texto = Resolver(l, c, agora, cidade);
-        if (texto == "" && l.Tipo != "traco" && moldura > 0) texto = l.Tipo == "icone" ? "\uf07b" : "(vazio)";
+        if (texto == "" && l.Tipo != "traco" && moldura > 0) texto = l.Tipo == "icone" ? "\uf07b" : Lang.T("(vazio)");
         var g = Contorno(l, texto);
         var b = g.Bounds;
         if (b.IsEmpty) return null;

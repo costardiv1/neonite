@@ -339,6 +339,7 @@ class Relogio : Application
 
     void Iniciar()
     {
+        Lang.Set(Prefs.Language);
         Resources.MergedDictionaries.Add((ResourceDictionary)XamlReader.Parse(Theme.MenuStyles));
         Theme.Load();
         bool primeira = !File.Exists(Arquivo);
@@ -530,19 +531,31 @@ class Relogio : Application
         Tema.Item(menu, "Esconder esta linha", () => { l.Visivel = false; Mudou(l); if (editor != null) editor.Recarregar(); });
         Tema.Marca(menu, "Travado no lugar", D.Travado, v => { D.Travado = v; Redesenhar(); Mudou(null); });
         Tema.Marca(menu, "Mover tudo junto", D.MoverJunto, v => { D.MoverJunto = v; Mudou(null); });
-        var estilos = new MenuItem { Header = "Estilo pronto" };
+        var estilos = new MenuItem { Header = Lang.T("Estilo pronto") };
         foreach (string n in Estilos.Nomes) { string nome = n; Tema.Item(estilos, nome, () => AplicarEstilo(nome)); }
         menu.Items.Add(estilos);
         if (PodeVoltar) Tema.Item(menu, "Desfazer", Desfazer);
         menu.Items.Add(new Separator());
-        var outros = new MenuItem { Header = "Player e avisos" };
+        var outros = new MenuItem { Header = Lang.T("Player e avisos") };
         Player.AddOptions(outros);
         menu.Items.Add(outros);
         Tema.Marca(menu, "Mostrar o relógio", true, v => { Prefs.Set(Prefs.Clock, v); Montar(); });
         menu.Items.Add(new Separator());
         Tema.Marca(menu, "Iniciar com o Windows", IniciaComWindows, v => IniciaComWindows = v);
+        menu.Items.Add(player.LanguageMenu());
         Tema.Item(menu, "Fechar Neonite", Fechar);
         return menu;
+    }
+
+    public void MudouIdioma()
+    {
+        Redesenhar();
+        if (editor == null) return;
+        // O editor é montado de novo, no mesmo lugar, com os textos novos.
+        double x = editor.Left, y = editor.Top;
+        editor.Close();
+        AbrirEditor(null);
+        editor.Left = x; editor.Top = y;
     }
 
     public void Fechar()
@@ -605,7 +618,7 @@ class Relogio : Application
     // Devolve o nome encontrado, ou null se a cidade não existe.
     public async Task<string> TrocarCidade(string nome)
     {
-        string json = await Baixar("https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&name=" + Uri.EscapeDataString(nome));
+        string json = await Baixar("https://geocoding-api.open-meteo.com/v1/search?count=1&language=" + (Array.IndexOf(new[] { "ja", "ko", "zh" }, Lang.Code) < 0 ? Lang.Code : "en") + "&name=" + Uri.EscapeDataString(nome));
         var d = (Dictionary<string, object>)new JavaScriptSerializer().DeserializeObject(json);
         object r;
         if (!d.TryGetValue("results", out r) || ((object[])r).Length == 0) return null;

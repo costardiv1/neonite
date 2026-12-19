@@ -173,7 +173,7 @@ static class Tema
 
     public static void Item(ItemsControl onde, string texto, Action acao)
     {
-        var i = new MenuItem { Header = texto };
+        var i = new MenuItem { Header = Lang.T(texto) };
         // Espera o menu fechar antes de agir, para uma janela nova não nascer atrás dele.
         i.Click += (s, e) => { e.Handled = true; i.Dispatcher.BeginInvoke(acao, DispatcherPriority.Background); };
         onde.Items.Add(i);
@@ -181,7 +181,7 @@ static class Tema
 
     public static void Marca(ItemsControl onde, string texto, bool ligado, Action<bool> acao)
     {
-        var i = new MenuItem { Header = texto, IsCheckable = true, IsChecked = ligado };
+        var i = new MenuItem { Header = Lang.T(texto), IsCheckable = true, IsChecked = ligado };
         i.Click += (s, e) => { e.Handled = true; acao(i.IsChecked); };
         onde.Items.Add(i);
     }
@@ -198,29 +198,27 @@ class Editor : Window
     bool mudo;
 
     // O que cada opção pronta coloca no texto.
-    static readonly string[][] Prontos =
+    static string[][] Prontos()
     {
-        new[] { "Hora (15:19)", "{HH:mm}" },
-        new[] { "Hora com segundos (15:19:42)", "{HH:mm:ss}" },
-        new[] { "Só as horas (15)", "{HH}" },
-        new[] { "Só os minutos (19)", "{mm}" },
-        new[] { "Só os segundos (42)", "{ss}" },
-        new[] { "Dia da semana (sábado)", "{dddd}" },
-        new[] { "Dia da semana curto (sáb)", "{ddd}" },
-        new[] { "Data (19 de dezembro, 2026)", "{d 'de' MMMM, yyyy}" },
-        new[] { "Data sem o ano (19 de dezembro)", "{d 'de' MMMM}" },
-        new[] { "Data em números (19/12/2026)", "{dd/MM/yyyy}" },
-        new[] { "Só o dia (19)", "{dd}" },
-        new[] { "Só o mês (dezembro)", "{MMMM}" },
-        new[] { "Só o ano (2026)", "{yyyy}" },
-        new[] { "Temperatura (28°)", "{temp}" },
-        new[] { "Como está o tempo (Nublado)", "{clima}" },
-        new[] { "Sensação térmica", "Sensação {sensacao}" },
-        new[] { "Máxima e mínima de hoje", "{max} / {min}" },
-        new[] { "Chance de chuva hoje", "Chuva {chuva}" },
-        new[] { "Cidade", "{cidade}" },
-        new[] { "Saudação (Boa tarde)", "{saudacao}" },
-    };
+        return new[]
+        {
+            P("Hora", "{HH:mm}"), P("Hora com segundos", "{HH:mm:ss}"), P("Só as horas", "{HH}"), P("Só os minutos", "{mm}"), P("Só os segundos", "{ss}"),
+            P("Dia da semana", "{dddd}"), P("Dia da semana curto", "{ddd}"),
+            P("Data", "{" + Lang.DatePt + "}"), P("Data sem o ano", "{" + Lang.DayPt + "}"), P("Data em números", "{" + Lang.Numeric + "}"),
+            P("Só o dia", "{dd}"), P("Só o mês", "{MMMM}"), P("Só o ano", "{yyyy}"),
+            P("Temperatura", "{temp}"), P("Como está o tempo", "{clima}"), P("Sensação térmica", Lang.T("Sensação {sensacao}")),
+            P("Máxima e mínima de hoje", "{max} / {min}"), P("Chance de chuva hoje", Lang.T("Chuva {chuva}")), P("Cidade", "{cidade}"), P("Saudação", "{saudacao}"),
+        };
+    }
+
+    // Nome da opção com um exemplo, e o texto que ela coloca.
+    static string[] P(string nome, string texto)
+    {
+        var dia = new DateTime(2026, 12, 19, 15, 19, 42);
+        bool simples = texto.StartsWith("{") && texto.IndexOf('}') == texto.Length - 1 && texto != "{cidade}";
+        string exemplo = simples ? " (" + Arte.Resolver(new Linha { Texto = texto }, new Clima { Agora = 28, Codigo = 3, Hora = dia }, dia, "") + ")" : "";
+        return new[] { Lang.T(nome) + exemplo, texto };
+    }
 
     static readonly string[] Cores = { "#FFFFFF", "#F4F1E6", "#FCEE0A", "#FFC97A", "#FF8A3D", "#FF003C", "#FF4FD8", "#B58CFF", "#5EF6FF", "#00FFFF", "#3DDC97", "#0B0F14" };
 
@@ -249,7 +247,7 @@ class Editor : Window
         mais.Click += (s, e) => MenuAdicionar(mais);
         DockPanel.SetDock(mais, Dock.Right);
         topo.Children.Add(mais);
-        topo.Children.Add(new TextBlock { Text = "Linhas", FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) });
+        topo.Children.Add(new TextBlock { Text = Lang.T("Linhas"), FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) });
         esquerda.Children.Add(topo);
 
         var geral = Geral();
@@ -291,16 +289,16 @@ class Editor : Window
         p.Children.Add(Lado(estilo, desfazer));
         p.Children.Add(Lado(Botao("Diminuir tudo", () => app.EscalarTudo(1 / 1.05)), Botao("Aumentar tudo", () => app.EscalarTudo(1.05))));
 
-        junto = new CheckBox { Content = "Mover tudo junto", Margin = new Thickness(0, 10, 0, 0) };
+        junto = new CheckBox { Content = Lang.T("Mover tudo junto"), Margin = new Thickness(0, 10, 0, 0) };
         junto.Click += (s, e) => { app.D.MoverJunto = junto.IsChecked == true; app.Mudou(null); };
         p.Children.Add(junto);
-        var inicio = new CheckBox { Content = "Iniciar com o Windows", Margin = new Thickness(0, 10, 0, 0), IsChecked = app.IniciaComWindows };
+        var inicio = new CheckBox { Content = Lang.T("Iniciar com o Windows"), Margin = new Thickness(0, 10, 0, 0), IsChecked = app.IniciaComWindows };
         inicio.Click += (s, e) => app.IniciaComWindows = inicio.IsChecked == true;
         p.Children.Add(inicio);
 
         p.Children.Add(Rotulo("Cidade do clima", 14));
         var cidade = new TextBox { Text = app.D.Cidade };
-        AutomationProperties.SetName(cidade, "Cidade do clima");
+        AutomationProperties.SetName(cidade, Lang.T("Cidade do clima"));
         var aviso = new TextBlock { Foreground = Tema.P("#FFB0B0B6"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 0), Visibility = Visibility.Collapsed };
         var ok = Botao("Trocar", null);
         ok.Margin = new Thickness(6, 0, 0, 0);
@@ -308,14 +306,14 @@ class Editor : Window
         {
             if (cidade.Text.Trim() == "") return;
             ok.IsEnabled = false;
-            aviso.Visibility = Visibility.Visible; aviso.Text = "Procurando…";
+            aviso.Visibility = Visibility.Visible; aviso.Text = Lang.T("Procurando…");
             try
             {
                 string achou = await app.TrocarCidade(cidade.Text.Trim());
-                aviso.Text = achou == null ? "Não achei essa cidade. Confira o nome." : "Clima de " + achou + ".";
+                aviso.Text = achou == null ? Lang.T("Não achei essa cidade. Confira o nome.") : string.Format(Lang.T("Clima de {0}."), achou);
                 if (achou != null) cidade.Text = app.D.Cidade;
             }
-            catch (Exception) { aviso.Text = "Não consegui procurar. Veja se a internet está funcionando."; }
+            catch (Exception) { aviso.Text = Lang.T("Não consegui procurar. Veja se a internet está funcionando."); }
             ok.IsEnabled = true;
         };
         ok.Click += (s, e) => trocar();
@@ -331,14 +329,14 @@ class Editor : Window
     void MenuAdicionar(Button b)
     {
         var m = new ContextMenu { PlacementTarget = b, Placement = PlacementMode.Bottom };
-        foreach (var x in Prontos)
+        foreach (var x in Prontos())
         {
             string texto = x[1];
             if (texto == "{mm}" || texto == "{ss}" || texto == "{HH}" || texto == "{MMMM}" || texto == "{yyyy}" || texto == "{dd}") continue;
             Tema.Item(m, x[0], () => Nova(new Linha { Texto = texto }));
         }
         m.Items.Add(new Separator());
-        Tema.Item(m, "Texto livre", () => Nova(new Linha { Texto = "Seu texto" }));
+        Tema.Item(m, "Texto livre", () => Nova(new Linha { Texto = Lang.T("Seu texto") }));
         Tema.Item(m, "Ícone do clima", () => Nova(new Linha { Tipo = "icone" }));
         Tema.Item(m, "Traço", () => Nova(new Linha { Tipo = "traco", Largura = 300 }));
         m.IsOpen = true;
@@ -359,10 +357,10 @@ class Editor : Window
 
     string Nome(Linha l)
     {
-        if (l.Tipo == "icone") return "Ícone do clima";
-        if (l.Tipo == "traco") return "Traço";
+        if (l.Tipo == "icone") return Lang.T("Ícone do clima");
+        if (l.Tipo == "traco") return Lang.T("Traço");
         string s = Arte.Resolver(l, app.Clima, DateTime.Now, app.D.Cidade).Trim();
-        return s == "" ? "(vazio)" : s;
+        return s == "" ? Lang.T("(vazio)") : s;
     }
 
     public void Recarregar()
@@ -372,9 +370,9 @@ class Editor : Window
         foreach (var l in app.D.Linhas)
         {
             var linha = l;
-            var olho = new Button { Padding = new Thickness(6, 4, 6, 4), Background = Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = "Mostrar ou esconder" };
+            var olho = new Button { Padding = new Thickness(6, 4, 6, 4), Background = Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = Lang.T("Mostrar ou esconder") };
             olho.Template = (ControlTemplate)XamlReader.Parse("<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'><Border Background='Transparent' Padding='6,4'><ContentPresenter/></Border></ControlTemplate>");
-            AutomationProperties.SetName(olho, "Mostrar ou esconder");
+            AutomationProperties.SetName(olho, Lang.T("Mostrar ou esconder"));
             var desenho = new TextBlock { FontFamily = Tema.Icones, FontSize = 15 };
             olho.Content = desenho;
             var nome = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 1) };
@@ -418,12 +416,12 @@ class Editor : Window
         var l = app.Escolhida;
         if (l == null)
         {
-            ajustes.Children.Add(new TextBlock { Text = "Nenhuma linha ainda. Clique em \"Adicionar linha\" ou escolha um estilo pronto.", Margin = new Thickness(0, 16, 0, 0), TextWrapping = TextWrapping.Wrap });
+            ajustes.Children.Add(new TextBlock { Text = Lang.T("Nenhuma linha ainda. Clique em \"Adicionar linha\" ou escolha um estilo pronto."), Margin = new Thickness(0, 16, 0, 0), TextWrapping = TextWrapping.Wrap });
             return;
         }
         ajustes.Children.Add(new TextBlock
         {
-            Text = "Arraste as linhas direto na área de trabalho. O quadradinho no canto e a rodinha do mouse mudam o tamanho.",
+            Text = Lang.T("Arraste as linhas direto na área de trabalho. O quadradinho no canto e a rodinha do mouse mudam o tamanho."),
             Foreground = Tema.P("#FFB0B0B6"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0)
         });
 
@@ -446,7 +444,7 @@ class Editor : Window
         Regua("Efeito glitch", 0, 12, 1, () => l.Glitch, v => l.Glitch = Math.Max(0, Math.Min(40, v)));
 
         var lados = new[] { "esquerda", "centro", "direita" };
-        Escolha("Alinhamento", new[] { "Esquerda", "Centro", "Direita" }, () => Array.IndexOf(lados, l.Alinhamento), i => Alinhar(l, lados[i]));
+        Escolha("Alinhamento", new[] { Lang.T("Esquerda"), Lang.T("Centro"), Lang.T("Direita") }, () => Array.IndexOf(lados, l.Alinhamento), i => Alinhar(l, lados[i]));
 
         ajustes.Children.Add(Rotulo("Posição na tela", 14));
         ajustes.Children.Add(Lado(Numero("X", () => l.X, v => l.X = v, 0, 90), Numero("Y", () => l.Y, v => l.Y = v, 0, 90)));
@@ -475,34 +473,35 @@ class Editor : Window
 
     void CamposTexto(Linha l)
     {
-        var nomes = Prontos.Select(x => x[0]).Concat(new[] { "Texto livre" }).ToArray();
-        Func<int> qual = () => { int i = Array.FindIndex(Prontos, x => x[1] == l.Texto); return i < 0 ? Prontos.Length : i; };
-        Escolha("O que mostrar", nomes, qual, i => { if (i < Prontos.Length) l.Texto = Prontos[i][1]; else if (qual() < Prontos.Length) l.Texto = "Seu texto"; });
+        var prontos = Prontos();
+        var nomes = prontos.Select(x => x[0]).Concat(new[] { Lang.T("Texto livre") }).ToArray();
+        Func<int> qual = () => { int i = Array.FindIndex(prontos, x => x[1] == l.Texto); return i < 0 ? prontos.Length : i; };
+        Escolha("O que mostrar", nomes, qual, i => { if (i < prontos.Length) l.Texto = prontos[i][1]; else if (qual() < prontos.Length) l.Texto = Lang.T("Seu texto"); });
 
         ajustes.Children.Add(Rotulo("Texto", 14));
         var t = new TextBox { Text = l.Texto };
-        AutomationProperties.SetName(t, "Texto");
+        AutomationProperties.SetName(t, Lang.T("Texto"));
         t.TextChanged += (s, e) => { if (mudo) return; l.Texto = t.Text; app.Mudou(l); };
         ler.Add(() => { if (t.Text != l.Texto) t.Text = l.Texto; });
         ajustes.Children.Add(t);
         ajustes.Children.Add(new TextBlock
         {
-            Text = "Dá para misturar. Exemplo: Hoje faz {temp} em {cidade}. O que fica entre chaves é trocado sozinho.",
+            Text = Lang.T("Dá para misturar. Exemplo: Hoje faz {temp} em {cidade}. O que fica entre chaves é trocado sozinho."),
             Foreground = Tema.P("#FFB0B0B6"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 0)
         });
-        var m = new CheckBox { Content = "Tudo em maiúsculas", Margin = new Thickness(0, 10, 0, 0) };
+        var m = new CheckBox { Content = Lang.T("Tudo em maiúsculas"), Margin = new Thickness(0, 10, 0, 0) };
         m.Click += (s, e) => { l.Maiusculas = m.IsChecked == true; app.Mudou(l); };
         ler.Add(() => m.IsChecked = l.Maiusculas);
         ajustes.Children.Add(m);
 
         ajustes.Children.Add(Rotulo("Fonte", 14));
         var f = new ComboBox(); var peso = new ComboBox { Margin = new Thickness(8, 0, 0, 0) };
-        AutomationProperties.SetName(f, "Fonte"); AutomationProperties.SetName(peso, "Grossura");
+        AutomationProperties.SetName(f, Lang.T("Fonte")); AutomationProperties.SetName(peso, Lang.T("Grossura"));
         Action encher = () =>
         {
-            f.Items.Add(new ComboBoxItem { Content = "Fontes do relógio", IsEnabled = false, FontSize = 12 });
+            f.Items.Add(new ComboBoxItem { Content = Lang.T("Fontes do relógio"), IsEnabled = false, FontSize = 12 });
             foreach (var n in Letras.DaPasta.Keys.Where(x => x != "Weather Icons")) f.Items.Add(new ComboBoxItem { Content = n, Tag = n, FontFamily = Letras.Achar(n), FontSize = 16 });
-            f.Items.Add(new ComboBoxItem { Content = "Fontes do Windows", IsEnabled = false, FontSize = 12 });
+            f.Items.Add(new ComboBoxItem { Content = Lang.T("Fontes do Windows"), IsEnabled = false, FontSize = 12 });
             foreach (var n in Letras.DoWindows()) f.Items.Add(new ComboBoxItem { Content = n, Tag = n, FontFamily = Letras.Achar(n), FontSize = 15 });
         };
         encher();
@@ -527,7 +526,7 @@ class Editor : Window
             {
                 pesosDe = l.Fonte;
                 peso.Items.Clear();
-                foreach (int p in Letras.Pesos(l.Fonte)) peso.Items.Add(new ComboBoxItem { Content = NomePeso(p), Tag = p });
+                foreach (int p in Letras.Pesos(l.Fonte)) peso.Items.Add(new ComboBoxItem { Content = Lang.T(NomePeso(p)), Tag = p });
             }
             peso.SelectedItem = peso.Items.Cast<ComboBoxItem>().OrderBy(i => Math.Abs((int)i.Tag - l.Peso)).FirstOrDefault();
         });
@@ -552,13 +551,13 @@ class Editor : Window
         {
             string cor = c;
             var b = new Button { Width = 26, Height = 26, Padding = new Thickness(0), Margin = new Thickness(0, 0, 7, 7), Background = Tema.P(cor), ToolTip = cor };
-            AutomationProperties.SetName(b, "Cor " + cor);
+            AutomationProperties.SetName(b, Lang.T("Cor") + " " + cor);
             b.Click += (s, e) => { l.Cor = cor; app.Mudou(l); };
             amostras.Children.Add(b);
         }
         ajustes.Children.Add(amostras);
         var caixa = new TextBox { Width = 100 };
-        AutomationProperties.SetName(caixa, "Código da cor");
+        AutomationProperties.SetName(caixa, Lang.T("Código da cor"));
         var quadro = new Border { Width = 30, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), BorderBrush = Tema.P("#FF8A8A90"), Margin = new Thickness(0, 0, 8, 0) };
         var outra = Botao("Outra cor…", () =>
         {
@@ -595,12 +594,12 @@ class Editor : Window
 
     static TextBlock Rotulo(string s, double acima)
     {
-        return new TextBlock { Text = s, Margin = new Thickness(0, acima, 0, 5), Foreground = Tema.P("#FFD6D6DA") };
+        return new TextBlock { Text = Lang.T(s), Margin = new Thickness(0, acima, 0, 5), Foreground = Tema.P("#FFD6D6DA") };
     }
 
     static Button Botao(string s, Action acao)
     {
-        var b = new Button { Content = s };
+        var b = new Button { Content = Lang.T(s) };
         if (acao != null) b.Click += (o, e) => acao();
         return b;
     }
@@ -620,7 +619,7 @@ class Editor : Window
     {
         ajustes.Children.Add(Rotulo(nome, 14));
         var c = new ComboBox();
-        AutomationProperties.SetName(c, nome);
+        AutomationProperties.SetName(c, Lang.T(nome));
         foreach (var o in opcoes) c.Items.Add(new ComboBoxItem { Content = o });
         var l = app.Escolhida;
         c.SelectionChanged += (s, e) => { if (mudo || c.SelectedIndex < 0) return; poe(c.SelectedIndex); app.Mudou(l); };
@@ -633,7 +632,7 @@ class Editor : Window
     {
         var l = app.Escolhida;
         var t = new TextBox { MinWidth = 60 };
-        AutomationProperties.SetName(t, nome);
+        AutomationProperties.SetName(t, Lang.T(nome));
         Action<double> usar = v => { poe(v); app.Mudou(l); };
         t.TextChanged += (s, e) =>
         {
@@ -658,14 +657,14 @@ class Editor : Window
         return p;
     }
 
-    static string Escrito(double v, int casas) { return Math.Round(v, casas).ToString(new CultureInfo("pt-BR")); }
+    static string Escrito(double v, int casas) { return Math.Round(v, casas).ToString(Lang.Culture); }
 
     void Regua(string nome, double min, double max, int casas, Func<double> pega, Action<double> poe)
     {
         ajustes.Children.Add(Rotulo(nome, 14));
         var l = app.Escolhida;
         var s = new Slider { Minimum = min, Maximum = max, SmallChange = casas > 0 ? 0.5 : 1, LargeChange = casas > 0 ? 1 : 5 };
-        AutomationProperties.SetName(s, nome);
+        AutomationProperties.SetName(s, Lang.T(nome));
         s.ValueChanged += (o, e) => { if (mudo) return; poe(Math.Round(s.Value, casas)); app.Mudou(l); };
         ler.Add(() => s.Value = Math.Max(min, Math.Min(max, pega())));
         var n = Numero(nome, pega, poe, casas, 64);

@@ -173,7 +173,6 @@ class Player
 
     public async void Begin()
     {
-        Lang.Set(Prefs.Language);
         // O mini player avulso, versão anterior, está aberto: não põe outro em cima dele.
         mutex = new Mutex(false, "SpotifyMiniPlayerTaskbar");
         try { if (!mutex.WaitOne(0)) return; }
@@ -235,14 +234,14 @@ class Player
         AddOptions(menu);
         menu.Items.Add(new Separator());
         menu.Items.Add(Toggle("Mostrar o relógio", Prefs.Clock, () => app.Montar()));
-        Tema.Item(menu, Lang.T("Editar relógio…"), () => app.AbrirEditor(null));
+        Tema.Item(menu, "Editar relógio…", () => app.AbrirEditor(null));
         menu.Items.Add(new Separator());
         var auto = new MenuItem { Header = Lang.T("Iniciar com o Windows"), IsCheckable = true };
         auto.Click += (s, e) => app.IniciaComWindows = auto.IsChecked;
         menu.Items.Add(auto);
         menu.Items.Add(LanguageMenu());
         menu.Items.Add(new Separator());
-        Tema.Item(menu, Lang.T("Fechar Neonite"), app.Fechar);
+        Tema.Item(menu, "Fechar Neonite", app.Fechar);
         menu.Opened += (s, e) =>
         {
             Theme.Load();
@@ -285,7 +284,7 @@ class Player
         else queue.OpenAt(win.Left);
     }
 
-    MenuItem LanguageMenu()
+    public MenuItem LanguageMenu()
     {
         string saved = Prefs.Language;
         var menu = new MenuItem { Header = Lang.T("Idioma") + (Lang.English ? "" : " (Language)") };
@@ -301,13 +300,14 @@ class Player
         {
             Prefs.Language = code;
             Lang.Set(code);
-            app.Dispatcher.BeginInvoke(new Action(ApplyLanguage)); // depois que o menu fechar
+            app.Dispatcher.BeginInvoke(new Action(() => { ApplyLanguage(); app.MudouIdioma(); })); // depois que o menu fechar
         };
         return i;
     }
 
     void ApplyLanguage()
     {
+        if (sound == null) return; // player ainda não abriu
         root.ContextMenu = BuildMenu();
         sound.ApplyLanguage();
         prev.ToolTip = Lang.T("Anterior");

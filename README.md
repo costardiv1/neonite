@@ -30,6 +30,8 @@ Inspirado no Rainmeter. Você escolhe cada linha: o que aparece, a fonte, a cor,
 
 O relógio, o player e cada aviso podem ser desligados no menu do botão direito do relógio ou do player.
 
+O programa está em 10 idiomas: português, inglês, espanhol, francês, alemão, italiano, russo, japonês, coreano e chinês simplificado. Ele segue o idioma do Windows, e dá para trocar no mesmo menu.
+
 ## Requisitos
 
 - Windows 11, 64 bits
@@ -80,7 +82,7 @@ O relógio acessa o [Open-Meteo](https://open-meteo.com), para procurar a cidade
 ## Limitações
 
 - Testado em um só computador, com Windows 11 em português e uma tela 1920x1080 sem ampliação.
-- O relógio e o editor estão só em português. O player e os avisos têm 10 idiomas, com traduções ainda não revisadas por falantes nativos. Correções são bem-vindas em [`Lang.cs`](Lang.cs).
+- As traduções ainda não foram revisadas por falantes nativos. Correções são bem-vindas em [`Lang.cs`](Lang.cs).
 - Uma atualização do Windows pode mudar a barra de tarefas e quebrar o encaixe do player.
 - Em outros idiomas do Windows, o botão de som pode não ser reconhecido. Nesse caso ele abre o painel normal do Windows.
 
@@ -95,7 +97,7 @@ One app for Windows 11 with a fully editable desktop clock (inspired by Rainmete
 - **Requires** 64-bit Windows 11. The player needs the Spotify desktop app; the queue needs its **Microsoft Store** version.
 - **Antivirus:** the app isn't code-signed, and Microsoft Defender has flagged it as `Behavior:Win32/Persistence.A!ml` because it can register itself to start with Windows. It only does so if you turn that option on.
 - **Network:** Open-Meteo for the city search and the forecast, and Spotify for the queue and its covers.
-- **Interface:** the player is available in 10 languages. The clock and its editor are in Portuguese only, for now.
+- **Interface** available in 10 languages. It follows your Windows language; change it in the right-click menu. The codes used in clock lines, such as `{temp}` (temperature) and `{cidade}` (city), are the same in every language.
 
 ## Créditos e licença
 
