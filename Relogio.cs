@@ -122,20 +122,22 @@ class JanelaLinha : WF.NativeWindow
         Win.SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, 0x13); // por cima dos ícones
     }
 
-    Win.PT Canto()
+    // A posição escolhida só muda ao arrastar. Com a tela menor por um tempo (jogo, login), a linha encosta
+    // na borda e depois volta para o lugar.
+    Win.PT Canto(bool arrastada)
     {
         Win.RC r; Win.GetWindowRect(pai, out r);
         // Nunca deixa a linha sumir de vez para fora da tela.
         var t = WF.SystemInformation.VirtualScreen;
         double x = Math.Max(t.Left + 24 - pintura.Tinta.Right, Math.Min(t.Right - 24 - pintura.Tinta.Left, L.X));
         double y = Math.Max(t.Top + 12 - pintura.Tinta.Bottom, Math.Min(t.Bottom - 12 - pintura.Tinta.Top, L.Y));
-        L.X = x; L.Y = y;
+        if (arrastada) { L.X = x; L.Y = y; }
         return new Win.PT { X = (int)Math.Floor(x + pintura.Area.X) - r.L, Y = (int)Math.Floor(y + pintura.Area.Y) - r.T };
     }
 
     void Mandar()
     {
-        var pos = Canto();
+        var pos = Canto(false);
         var bmp = Foto(pintura);
         int w = bmp.PixelWidth, h = bmp.PixelHeight;
         IntPtr tela = Win.GetDC(IntPtr.Zero), mem = Win.CreateCompatibleDC(tela), bits;
@@ -164,7 +166,7 @@ class JanelaLinha : WF.NativeWindow
     public void SoMover()
     {
         if (pintura == null) return;
-        var p = Canto();
+        var p = Canto(true);
         Win.SetWindowPos(Handle, IntPtr.Zero, p.X, p.Y, 0, 0, 0x15);
     }
 
@@ -366,6 +368,7 @@ class Relogio : Application
             if (pai == IntPtr.Zero || !Win.IsWindow(pai)) Montar(); else foreach (var j in Janelas) j.Atualizar(false);
         };
         segundo.Start();
+        SystemEvents.DisplaySettingsChanged += (s, e) => Dispatcher.BeginInvoke((Action)Redesenhar);
 
         previsao = new DispatcherTimer { Interval = TimeSpan.FromMinutes(20) };
         previsao.Tick += (s, e) => BuscarClima();

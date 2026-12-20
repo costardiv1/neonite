@@ -49,6 +49,19 @@ static class Native
 
     [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
     [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint flags);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+
+    // A barra é dona da janela: o Windows mantém a janela sempre acima dela.
+    // Esse vínculo pode se perder, e aí a barra cobre a janela e fica com os cliques. Refaz quando acontece.
+    public static void KeepAbove(IntPtr h, IntPtr bar)
+    {
+        if (h == IntPtr.Zero || !IsWindow(h) || !IsWindow(bar)) return;
+        if (GetLong(h, -8) != bar) SetLong(h, -8, bar);
+        IntPtr w = bar;
+        for (int i = 0; i < 1000 && (w = GetWindow(w, 3)) != IntPtr.Zero; i++) if (w == h) return; // já está acima
+        // Logo acima da barra, sem passar na frente de mais nada.
+        SetWindowPos(h, GetWindow(bar, 3), 0, 0, 0, 0, 0x213);
+    }
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] public static extern IntPtr GetLong(IntPtr h, int i);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] public static extern IntPtr SetLong(IntPtr h, int i, IntPtr v);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint flags);
@@ -225,7 +238,7 @@ class Player
         timer.Tick += (s, e) => Refresh();
         timer.Start();
         var cover = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
-        cover.Tick += (s, e) => { UpdateVisibility(); CheckNext(); };
+        cover.Tick += (s, e) => { Native.KeepAbove(hwnd, taskbar); Native.KeepAbove(sound.Handle, taskbar); UpdateVisibility(); CheckNext(); };
         cover.Start();
         Refresh();
     }
@@ -376,8 +389,7 @@ class Player
         hwnd = new WindowInteropHelper(win).Handle;
         long ex = Native.GetLong(hwnd, -20).ToInt64();
         Native.SetLong(hwnd, -20, new IntPtr(ex | 0x08000000L | 0x80L)); // não rouba o foco, fora do Alt+Tab
-        // A barra vira dona da janela: o Windows mantém o player sempre acima dela.
-        Native.SetLong(hwnd, -8, taskbar);
+        Native.KeepAbove(hwnd, taskbar);
         // Com a fila aberta, o WPF descartaria o apertar do mouse (igual ao botão de som).
         HwndSource.FromHwnd(hwnd).AddHook((IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled) =>
         {
