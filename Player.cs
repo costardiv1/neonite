@@ -156,6 +156,9 @@ class Player
     volatile bool soundFound; // posição do botão de som conhecida
     LockToast lockToast;
     NextToast nextToast;
+    VolumeToast volumeToast;
+    VolumeItem volume;        // volume do Spotify durante uma sequência de giros da roda
+    DateTime lastWheel;
     MixerWindow mixer;
     SoundButton sound;
     readonly bool[] lockOn = new bool[3];
@@ -190,6 +193,8 @@ class Player
         play.Click += (s, e) => { if (session == null) OpenAndPlay(); else Command(x => x.TryTogglePlayPauseAsync()); };
         next.Click += (s, e) => Command(x => x.TrySkipNextAsync());
         info.MouseLeftButtonUp += (s, e) => ClickInfo();
+        root.MouseWheel += (s, e) => { e.Handled = true; Wheel(e.Delta); };
+        root.MouseLeave += (s, e) => { foreach (var b in new[] { prev, play, next }) ToolTipService.SetIsEnabled(b, true); };
         songBox = Get<Canvas>("SongBox"); artistBox = Get<Canvas>("ArtistBox");
         songBox.SizeChanged += (s, e) => Marquee(songBox, song);
         artistBox.SizeChanged += (s, e) => Marquee(artistBox, artist);
@@ -202,6 +207,7 @@ class Player
         lockToast = new LockToast();
         queue = new QueueWindow();
         nextToast = new NextToast(queue);
+        volumeToast = new VolumeToast(queue, nextToast);
         mixer = new MixerWindow();
         sound = new SoundButton(taskbar, mixer);
         sound.Show();
@@ -275,6 +281,34 @@ class Player
         return i;
     }
 
+    static void Tip(Button b, string text)
+    {
+        var tip = b.ToolTip as ToolTip;
+        if (tip == null) b.ToolTip = tip = new ToolTip();
+        tip.Content = text;
+    }
+
+    // Cada clique da roda muda 5%. Touchpads mandam passos menores.
+    void Wheel(int delta)
+    {
+        if (volumeToast == null) return;
+        try
+        {
+            if (volume == null || (DateTime.UtcNow - lastWheel).TotalSeconds > 1.5) volume = Audio.Spotify();
+            lastWheel = DateTime.UtcNow;
+            if (volume == null) return;
+            volume.SetVolume(volume.Volume + delta / 120f * 0.05f);
+            // A dica do botão ficaria em cima do volume: some até o mouse sair do player.
+            foreach (var b in new[] { prev, play, next })
+            {
+                ToolTipService.SetIsEnabled(b, false);
+                if (b.ToolTip is ToolTip) ((ToolTip)b.ToolTip).IsOpen = false;
+            }
+            volumeToast.Pop(volume, win.Left + win.ActualWidth / 2);
+        }
+        catch (Exception ex) { volume = null; Log(ex); } // o Spotify fechou ou trocou de saída de som
+    }
+
     static void OpenSpotify() { Open("spotify:"); }
 
     void ClickInfo()
@@ -310,8 +344,8 @@ class Player
         if (sound == null) return; // player ainda não abriu
         root.ContextMenu = BuildMenu();
         sound.ApplyLanguage();
-        prev.ToolTip = Lang.T("Anterior");
-        next.ToolTip = Lang.T("Próxima");
+        Tip(prev, Lang.T("Anterior"));
+        Tip(next, Lang.T("Próxima"));
         AutomationProperties.SetName(prev, Lang.T("Anterior"));
         AutomationProperties.SetName(next, Lang.T("Próxima"));
         AutomationProperties.SetName(play, Lang.T("Tocar ou pausar"));
@@ -486,7 +520,7 @@ class Player
                 endsAt = null;
                 queue.Close2();
                 play.Content = "\uF5B0";
-                play.ToolTip = Lang.T(opening ? "Abrindo o Spotify..." : "Abrir o Spotify e tocar");
+                Tip(play, Lang.T(opening ? "Abrindo o Spotify..." : "Abrir o Spotify e tocar"));
                 prev.IsEnabled = next.IsEnabled = false;
                 return;
             }
@@ -494,7 +528,7 @@ class Player
             var pb = session.GetPlaybackInfo();
             bool playing = pb.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
             play.Content = playing ? "\uF8AE" : "\uF5B0";
-            play.ToolTip = Lang.T(playing ? "Pausar" : "Tocar");
+            Tip(play, Lang.T(playing ? "Pausar" : "Tocar"));
             prev.IsEnabled = pb.Controls.IsPreviousEnabled;
             next.IsEnabled = pb.Controls.IsNextEnabled;
 

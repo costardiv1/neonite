@@ -1,4 +1,4 @@
-﻿// Volume geral e por aplicativo (Windows Core Audio).
+// Volume geral e por aplicativo (Windows Core Audio).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -185,7 +185,13 @@ static class Audio
         return item;
     }
 
-    public static List<VolumeItem> Apps()
+    // Nulo enquanto o Spotify não tiver usado o som.
+    public static VolumeItem Spotify()
+    {
+        return Apps(true).FirstOrDefault(x => x.ExePath != null && Path.GetFileName(x.ExePath).Equals("Spotify.exe", StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static List<VolumeItem> Apps(bool withHidden = false)
     {
         var map = new Dictionary<string, VolumeItem>(StringComparer.OrdinalIgnoreCase);
         var d = DefaultDevice();
@@ -207,7 +213,7 @@ static class Audio
                 uint pid;
                 s.GetProcessId(out pid);
                 string path = system ? null : PathOf(pid);
-                if (!system && (path == null || hidden.Contains(Path.GetFileName(path)))) continue;
+                if (!system && (path == null || (!withHidden && hidden.Contains(Path.GetFileName(path))))) continue;
 
                 string key = system ? "sistema" : path;
                 VolumeItem item;

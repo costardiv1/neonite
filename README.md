@@ -23,6 +23,7 @@ Inspirado no Rainmeter. Você escolhe cada linha: o que aparece, a fonte, a cor,
 ![A fila aberta acima do player, com músicas de exemplo](imagens/fila.png)
 
 - **Player na barra:** capa, título, artista e botões. Com o Spotify fechado, mostra a última música, e o botão de tocar abre o Spotify minimizado.
+- **Volume do Spotify:** gire a roda do mouse em cima do player.
 - **Fila:** clique na música para ver as próximas. Clique em uma delas para tocar.
 - **A seguir:** um cartão mostra a próxima música pouco antes de a atual acabar.
 - **Mixer de volume:** o botão de som da barra abre o volume de cada app. A roda do mouse em cima dele muda o volume geral.
@@ -93,6 +94,7 @@ Se algo falhar, o registro de erros fica em `erros.log`, ao lado do programa.
 One app for Windows 11 with a fully editable desktop clock (inspired by Rainmeter), a small Spotify player in the taskbar with the playback queue, a per-app volume mixer and Caps Lock notices. Each part can be turned off in the right-click menu.
 
 - **Build** with `powershell -ExecutionPolicy Bypass -File .\compilar.ps1`. You need the Windows SDK installed. Keep the `fontes` folder next to `Neonite.exe`.
+- **Spotify volume:** scroll the mouse wheel over the player.
 - **Edit the clock** by double-clicking a line. Right-click the clock or the player for the menu.
 - **Requires** 64-bit Windows 11. The player needs the Spotify desktop app; the queue needs its **Microsoft Store** version.
 - **Antivirus:** the app isn't code-signed, and Microsoft Defender has flagged it as `Behavior:Win32/Persistence.A!ml` because it can register itself to start with Windows. It only does so if you turn that option on.

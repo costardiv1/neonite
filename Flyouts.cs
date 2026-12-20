@@ -370,6 +370,50 @@ class NextToast : Toast
     }
 }
 
+// Volume do Spotify, ao girar a roda do mouse em cima do player.
+class VolumeToast : Toast
+{
+    readonly TextBlock icon = Theme.Icon("", 15), percent = Theme.Label("", 12, null);
+    readonly VolumeBar bar = new VolumeBar { Width = 112, Margin = new Thickness(10, 0, 4, 0) };
+    readonly Flyout queue;
+    readonly Toast next;
+    double center;
+
+    public VolumeToast(Flyout queue, Toast next) : base("Volume do Spotify", 1.4)
+    {
+        this.queue = queue;
+        this.next = next;
+        percent.Width = 36;
+        percent.TextAlignment = TextAlignment.Right;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(13, 4, 13, 4) };
+        row.Children.Add(icon);
+        row.Children.Add(bar);
+        row.Children.Add(percent);
+        CardBorder.Child = row;
+    }
+
+    public void Pop(VolumeItem item, double centerOfPlayer)
+    {
+        Paint();
+        bool silent = item.Muted || item.Volume < 0.005;
+        icon.Text = silent ? "\uE74F" : item.Volume < 0.34 ? "\uE993" : item.Volume < 0.67 ? "\uE994" : "\uE995";
+        icon.Foreground = Theme.Text;
+        percent.Foreground = Theme.Text;
+        percent.Text = Math.Round(item.Volume * 100) + "%";
+        bar.Set(item.Volume, item.Muted);
+        center = centerOfPlayer;
+        Pop();
+    }
+
+    // Centralizado acima do player; sobe se a fila ou o cartão da música estiverem ali.
+    protected override void Position()
+    {
+        Rect w = SystemParameters.WorkArea;
+        Left = Math.Max(w.Left + 8 - Pad, Math.Min(center - ActualWidth / 2, w.Right - ActualWidth + Pad - 8));
+        Top = (next.IsVisible ? next.Top + Pad : queue.CardTop) - ActualHeight - 10 + Pad;
+    }
+}
+
 class VolumeBar : FrameworkElement
 {
     double value;
